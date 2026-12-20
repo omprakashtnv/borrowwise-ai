@@ -1,0 +1,34 @@
+{
+  "name": "borrowwise-backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "npm run build && node --env-file=.env dist/src/main.js",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/main.js",
+    "test:calculator": "npm run build && node --test test/calculator.test.mjs",
+    "test:unit": "vitest run",
+    "test:gemini": "node --env-file=.env test/gemini-provider-check.mjs",
+    "eval:ai": "node --env-file-if-exists=.env test/evaluate-ai.mjs",
+    "db:migrate": "prisma migrate deploy",
+    "db:dev": "prisma migrate dev",
+    "db:seed": "npm run build && node --env-file-if-exists=.env dist/prisma/seed.js",
+    "db:generate": "node scripts/generate-prisma.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@prisma/client": "^6.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "prisma": "^6.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^2.0.0"
+  }
+}
