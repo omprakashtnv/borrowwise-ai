@@ -1,76 +1,414 @@
 # BorrowWise AI
 
-Work in progress: borrowing power comparison for three illustrative Australian lenders.
+An AI-powered borrowing capacity comparison platform built for mortgage brokers. BorrowWise AI helps brokers evaluate a client's financial position and compare borrowing capacity across multiple lenders using their individual lending policies.
 
-## Implemented
+## 1. Project Overview
 
-- Pure TypeScript calculator with input validation.
-- All nine reference lender results from the brief covered by automated tests.
-- NestJS REST API source for calculation and named scenario persistence.
-- PostgreSQL Prisma schema, migration, and initial lender-rule seed.
-- Next.js form, result comparison, breakdown, and saved scenario UI source.
-- AI chat source using Gemini Interactions API function calling; calculator tool evidence is returned separately from the model's prose.
-- Lender rules admin page at `/admin`, protected by the API-only `LENDER_ADMIN_KEY`.
-- Client comparison PDF export through the browser's print-to-PDF dialog.
-- A ten-question live AI evaluation set and scorer (`npm run eval:ai`).
-- Persistent AI call telemetry in PostgreSQL: prompt version, model, tool names, latency, token counts, result status, and optional estimated token cost.
+BorrowWise AI simplifies the process of estimating how much a client can borrow from different lenders.
 
-## Local setup
+A broker enters the client's financial details, including income, rental income, expenses, existing debts, credit card limits, and loan term.
 
-Requires Node.js, npm, and PostgreSQL. The two apps install independently. Create `backend/.env` locally and set a working `DATABASE_URL`, plus `GEMINI_API_KEY` and `GEMINI_MODEL` if you want AI chat. Create `frontend/.env.local` locally and set `NEXT_PUBLIC_API_URL`. Keep both files untracked; `.gitignore` excludes them. Run `npm install` once in `backend` and once in `frontend`; this creates a separate lockfile and `node_modules` folder in each app.
+The application calculates borrowing capacity for three lenders, compares their results, and provides a transparent breakdown of the calculations.
 
-Set a private `LENDER_ADMIN_KEY` in `backend/.env` to enable lender rule edits. For optional estimated Gemini token cost, set `GEMINI_INPUT_COST_PER_1M_USD` and `GEMINI_OUTPUT_COST_PER_1M_USD` to the rates for the selected model; without these values the app still logs token counts and leaves estimated cost empty. Never put the admin key or Gemini key in frontend variables.
+It also includes an AI assistant that answers questions about borrowing scenarios using the actual backend calculation engine rather than independently generating financial figures.
 
-```sh
+**Target users:** Mortgage brokers and lending professionals.
+
+## 2. Key Features
+
+- **Client Financial Assessment:** Enter income, expenses, rental income, liabilities, dependants, and other financial information.
+- **Multi-Lender Comparison:** Compare borrowing capacity across three lenders with different lending policies.
+- **Calculation Breakdown:** View servicing limits, DTI limits, monthly repayments, and other calculation details.
+- **Scenario Management:** Save, reopen, edit, and recalculate client scenarios.
+- **AI-Powered Assistant:** Ask questions about borrowing capacity and explore what-if scenarios using Gemini.
+- **Lender Administration:** Manage lender-specific policy assumptions through an admin interface.
+- **PDF Export:** Export a client-facing borrowing comparison report.
+- **AI Evaluation:** Includes a sample evaluation set for checking AI assistant behaviour.
+- **AI Call Logging:** Records relevant AI request metadata for monitoring and evaluation.
+
+## 3. Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Styling | Tailwind CSS |
+| Backend | Node.js, NestJS, TypeScript |
+| API | REST |
+| Database | PostgreSQL |
+| ORM | Prisma |
+| AI Integration | Google Gemini |
+| Testing | Vitest |
+
+## 4. Application Architecture
+
+The application follows a frontend-backend architecture.
+
+```text
+                 Broker
+                    |
+                    v
+            Next.js Frontend
+                    |
+               REST API
+                    |
+                    v
+             NestJS Backend
+                    |
+          ---------------------
+          |         |         |
+          v         v         v
+      Calculator  Prisma    Gemini AI
+          |         |         |
+          |         v         |
+          |     PostgreSQL    |
+          |                   |
+          <---- Tool Call ----
+```
+
+### Borrowing Calculation Flow
+
+1. The frontend collects and validates client financial information.
+2. The frontend sends the information to the NestJS API.
+3. The backend retrieves lender policies from PostgreSQL.
+4. The shared TypeScript calculator evaluates the client's borrowing capacity for each lender.
+5. The API returns the maximum borrowing amount, applicable limit, monthly repayment, and calculation breakdown.
+6. The frontend displays the comparison.
+
+### Calculation Approach
+
+Two major limits are evaluated for each lender:
+
+**Servicing Limit**
+
+Estimates how much the client can repay based on their available monthly surplus and an assessment interest rate that includes the lender's buffer.
+
+**Debt-to-Income (DTI) Limit**
+
+Calculates the maximum additional borrowing allowed under the lender's debt-to-income policy.
+
+The final borrowing capacity is the lower of the two limits:
+
+```text
+Maximum Borrowing =
+    MIN(Servicing Limit, DTI Limit)
+
+Final Amount =
+    FLOOR(Maximum Borrowing / 1000) * 1000
+```
+
+The monthly repayment is calculated using the actual interest rate rather than the buffered assessment rate.
+
+## 5. Main Design Decisions and Trade-offs
+
+### 5.1 Separate Calculation Engine
+
+The borrowing calculation is implemented as a separate TypeScript function instead of placing financial logic inside controllers or frontend components.
+
+**Why:**
+- Keeps business logic independent of the UI and database.
+- Makes calculations easier to test.
+- Allows the backend API and AI tool to reuse the same calculation logic.
+- Reduces the risk of inconsistent results.
+
+**Trade-off:** The calculation function requires clearly defined input and output types, and the API must validate inputs before calling it.
+
+### 5.2 Database-Driven Lender Policies
+
+Lender-specific assumptions are stored in PostgreSQL instead of hardcoding separate calculation formulas for every lender.
+
+**Why:**
+- Different lenders can have different interest rates and lending limits.
+- Policies can be updated without changing the core calculator.
+- New lenders can be introduced using configuration data.
+
+**Trade-off:** Database migrations, seed data, and policy validation need to be maintained carefully.
+
+### 5.3 Backend-Owned Calculations
+
+The frontend collects input and displays results. It does not independently calculate borrowing capacity.
+
+**Why:**
+- The backend remains the source of truth.
+- Financial calculations are consistent across the application.
+- The same logic can be reused by other clients and AI tools.
+
+### 5.4 AI Tool Calling Instead of AI-Generated Financial Numbers
+
+The Gemini assistant uses a calculator tool to obtain numerical results.
+
+The AI is responsible for interpreting questions and explaining results. The backend calculator is responsible for producing verified figures.
+
+**Why:**
+- Reduces the risk of fabricated financial numbers.
+- Keeps financial calculations deterministic.
+- Supports what-if comparisons using updated inputs.
+
+**Trade-off:** AI responses depend on the availability and latency of the external Gemini service. Normal calculation functionality should remain independent of AI availability.
+
+## 6. Local Setup and Installation
+
+### Prerequisites
+
+- Node.js 24 or a compatible version supported by the project dependencies.
+- npm.
+- PostgreSQL database.
+- Google Gemini API key for AI functionality.
+- Git.
+
+Check installed versions:
+
+```bash
+node -v
+npm -v
+```
+
+### Step 1: Clone the Repository
+
+```bash
+git clone https://github.com/omprakashtnv/borrowwise-ai
+```
+
+### Step 2: Install Dependencies
+
+Install dependencies using the package manager and workspace configuration provided by the repository.
+
+If the project uses separate package files:
+
+```bash
 cd backend
 npm install
-npm run db:generate
-npm run db:migrate
-npm run db:seed
+
+cd ../frontend
+npm install
+```
+
+### Step 3: Configure Environment Variables
+
+Create local environment files using the supplied examples:
+
+```text
+backend/.env
+frontend/.env
+```
+
+Backend configuration generally includes:
+
+```env
+DATABASE_URL="YOUR_POSTGRESQL_CONNECTION_STRING"
+GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+```
+
+Frontend configuration should contain the public backend API URL, using the variable name expected by the frontend code.
+
+For example:
+
+```env
+NEXT_PUBLIC_API_URL="http://localhost:BACKEND_PORT"
+```
+
+**Security:**
+- Never commit `.env` or `.env.local` files.
+- Never expose Gemini API keys or database credentials in frontend variables.
+- Configure production secrets through the hosting provider's environment settings.
+
+### Step 4: Configure PostgreSQL
+
+Create a PostgreSQL database and configure its connection string in `backend/.env`.
+
+### Step 5: Generate Prisma Client and Apply Migrations
+
+From the backend directory:
+
+```bash
+npx prisma generate
+npx prisma migrate deploy
+```
+
+For a new local development database, use the migration and seed commands configured in the backend package scripts.
+
+Run the project's actual seed command to insert the initial lender records.
+
+### Step 6: Start the Application
+
+Start the backend and frontend using their respective development scripts.
+
+Backend:
+
+```bash
+cd backend
+npm run start:dev
+```
+
+Frontend:
+
+```bash
+cd frontend
 npm run dev
 ```
 
-In a second terminal, run `cd frontend`, `npm install`, then `npm run dev`. Open `http://localhost:3000`.
+Open the frontend URL printed by the Next.js development server.
 
-API routes use the `/api` prefix:
+The backend URL and API port depend on the local configuration.
 
-| Method | Route | Purpose |
-| --- | --- | --- |
-| GET | `/api/health` | Health check |
-| GET | `/api/lenders` | Lender rules from database |
-| POST | `/api/lenders` | Add a lender with rules (requires `x-admin-key`) |
-| PUT | `/api/lenders/:id/rules` | Update lender assumptions (requires `x-admin-key`) |
-| POST | `/api/calculate` | Calculate all lenders from scenario inputs |
-| GET | `/api/scenarios` | List saved scenarios |
-| GET | `/api/scenarios/:id` | Reopen a scenario |
-| POST | `/api/scenarios` | Save a named scenario (`name`, `inputs`) |
-| PUT | `/api/scenarios/:id` | Edit and recalculate a scenario (`name`, `inputs`) |
-| POST | `/api/chat` | Ask a scoped question (`question`, `inputs`) |
+> Note: Verify the exact installation, migration, seed, and start commands against the current package.json files and Prisma configuration before running them. The examples above should not replace project-specific scripts.
 
-From `backend`, run `npm run test:calculator`, `npm run test:unit`, and `npm run build`. From `frontend`, run `npm run build`.
-From `backend`, `npm run test:gemini` checks the configured Gemini key and tool-calling endpoint without needing the app database.
-With PostgreSQL, the API, and Gemini configured, `npm run eval:ai` runs the ten-question evaluation against the live chat API and reports the correct count. In the frontend, `/admin` edits lender assumptions, and **Export client PDF** opens the browser print dialog; choose **Save as PDF**.
+## 7. AI Tools Usage
 
-## Docker on a development machine
+AI tools were used as development assistants during the implementation process.
 
-With Docker installed, create a project-root `.env` locally with `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `DATABASE_URL` (use `db` as the database host). You can also set `GEMINI_API_KEY`, `GEMINI_MODEL`, and `LENDER_ADMIN_KEY` there. `.gitignore` excludes this file. Then run `docker compose up --build` from the repository root. The web app is at `http://localhost:3000` and the API at `http://localhost:4000/api`. The API container applies Prisma migrations and seeds the three lenders when it starts. In another terminal, run `node backend/test/smoke-local.mjs` to check the live local API, saved-scenario flow, all nine reference outputs, and frontend response. Set `SMOKE_AI=1` only if you want an AI check. The smoke test leaves one clearly named scenario in the local database.
+### What AI Tools Helped With
 
-If Docker is unavailable, install PostgreSQL locally, create a `borrowwise` database, and use the local setup commands above. Keep both dev processes running, then run `node backend/test/smoke-local.mjs` from the repository root.
+- Understanding and breaking down the assignment requirements.
+- Generating initial implementation suggestions and code scaffolding.
+- Assisting with TypeScript, NestJS, Prisma, and frontend implementation.
+- Helping design the Gemini tool-calling workflow.
+- Debugging API integration, database connectivity, and deployment issues.
+- Preparing documentation and reviewing technical decisions.
 
-## Deployment setup
+### What Was Reviewed and Changed
 
-The prepared deployment path is a Render Docker web service for the API, a PostgreSQL database, and a Vercel project for the frontend. This is a configuration plan; no live resources have been created here.
+AI-generated implementation suggestions were reviewed against the assignment requirements.
 
-1. Push the full repository to GitHub. Keep the history and commit both `backend/package-lock.json` and `frontend/package-lock.json`, generated by the two local installs.
-2. Create PostgreSQL and set its connection string as `DATABASE_URL` on the Render API service. Set the Render service's Dockerfile path to `backend/Dockerfile` and its root directory/build context to `backend`. Turn automatic deploys off if GitHub Actions will trigger releases.
-3. Set `FRONTEND_ORIGIN` on Render to the final Vercel origin. Set `GEMINI_API_KEY`, `GEMINI_MODEL`, and a private `LENDER_ADMIN_KEY` on Render. Configure both Gemini cost rates only if token-cost estimates are wanted. Keep all keys out of the frontend and repository.
-4. Create a Vercel project rooted at `frontend` and set production `NEXT_PUBLIC_API_URL` to the Render URL with `/api`, for example `https://your-api.onrender.com/api`. This public variable is embedded at frontend build time.
-5. In GitHub Actions secrets, set `RENDER_DEPLOY_HOOK_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`. Also set GitHub Actions variable `NEXT_PUBLIC_API_URL` to the same backend API URL. The workflow installs/tests/builds each app from its own folder and builds the API image before deployment on pushes to `main`.
-6. Open `/api/health`, run all three reference scenarios in the live UI, save/reopen one, and ask an AI what-if question. Check deployment logs if any step fails.
+Particular attention was given to:
+- Keeping financial calculation logic in a reusable backend function.
+- Using lender configuration data instead of duplicating calculation formulas.
+- Ensuring the AI assistant obtains numerical results from the calculator.
+- Keeping sensitive environment variables on the backend.
+- Validating API inputs and handling error responses.
 
-Render's free PostgreSQL has a short lifetime and no backups, so it is suitable only for the take-home demo. Use a persistent database plan if the project continues beyond evaluation.
+The implementation was tested against the supplied lender reference cases where applicable.
 
-## Development status
+### What Was Rejected or Avoided
 
-The calculator tests passed (11/11) before the latest optional features were added. The current backend TypeScript build and frontend production build pass. Vitest previously failed to start in this restricted tool environment because esbuild could not read parent directories; run it in normal PowerShell. The direct Gemini provider/function check passed, but a frontend chat attempt encountered Gemini's temporary 503 high-demand error. The new AI evaluation set, telemetry migration, lender admin flow, and PDF export have not had a full end-to-end run. PostgreSQL migration, Docker, CI, browser export, and deployment remain unverified. Set `LENDER_ADMIN_KEY` on the API to edit lender rules and cost rates if token costs should be estimated.
+The design avoids:
+- Allowing the frontend to become a separate source of financial calculations.
+- Allowing the language model to independently invent borrowing amounts.
+- Hardcoding sensitive API credentials in application source code.
+- Claiming unverified functionality as production-ready.
 
+AI assistance was used to accelerate development, but generated suggestions and code were reviewed and adjusted to fit the application requirements.
+
+## 8. Assumptions and Interpretation of the Brief
+
+The following interpretations were used while implementing the assignment:
+
+1. **Three Lenders:** The comparison is designed around the three fictional lenders and their supplied policy assumptions.
+2. **Financial Calculation:** The lower of the servicing and DTI limits determines maximum borrowing capacity.
+3. **Rounding:** Maximum borrowing is rounded down to the nearest $1,000.
+4. **Interest Rate Buffer:** The assessment buffer is applied to servicing calculations, while displayed repayments use the actual interest rate.
+5. **AI Responsibility:** Gemini provides explanations and requests calculator tool execution for numerical comparisons.
+6. **Scenario Persistence:** Saved scenarios are persisted through the backend and database.
+7. **Demo Access:** The application is an assignment demonstration rather than a fully authenticated multi-user banking platform.
+8. **Lender Policies:** Lender-specific assumptions are treated as configurable database records.
+
+These interpretations should be considered assignment implementation assumptions, not universal lending rules.
+
+## 9. Testing and Verification
+
+The project includes automated calculator tests based on the supplied reference cases and additional edge cases.
+
+The test strategy covers:
+
+- Reference borrowing calculations.
+- Lender-specific results.
+- Zero or negative repayment capacity.
+- Zero-interest edge cases.
+- Input validation and calculation boundaries.
+- AI evaluation scenarios.
+
+The backend and frontend production builds have been checked during development.
+
+Database integration, full browser workflows, Docker builds, and CI execution should be verified independently before treating them as passing.
+
+Use the scripts configured in the package files to run the current test suite and AI evaluation.
+
+## 10. Deployment
+
+The application uses the following deployment architecture:
+
+```text
+           Browser
+              |
+              v
+       Next.js Frontend
+              |
+              v
+        Render Backend
+              |
+        --------------
+        |            |
+        v            v
+   PostgreSQL     Gemini API
+      (Neon)
+```
+
+## 11. Known Gaps and Future Improvements
+
+The current application is an assignment demonstration. Before production use, I would prioritize the following improvements:
+
+### Authentication and Authorization
+- Introduce individual broker accounts.
+- Implement role-based access control.
+- Ensure brokers can access only their own scenarios.
+- Strengthen administrative access controls.
+
+### Financial Accuracy
+- Use decimal arithmetic instead of JavaScript floating-point numbers for financial calculations.
+- Document and centralize rounding rules.
+- Add more boundary and integration tests.
+
+### Lender Policy Management
+- Introduce lender policy versioning.
+- Maintain an audit history of policy changes.
+- Allow historical scenarios to be reproduced using the policy version originally applied.
+
+### AI Reliability
+- Expand the AI evaluation dataset.
+- Add stronger tool-call validation and monitoring.
+- Improve retry and timeout handling.
+- Track model usage and cost.
+
+### Production Readiness
+- Add centralized logging and monitoring.
+- Add database backup and recovery procedures.
+- Improve automated security and integration testing.
+- Introduce data retention and privacy controls for client financial information.
+
+## 12. Project Structure
+
+```text
+BorrowWise-AI/
+│
+├── backend/
+│   ├── src/
+│   ├── prisma/
+│   │   ├── schema.prisma
+│   │   ├── migrations/
+│   │   └── seed files
+│   ├── test/
+│   ├── Dockerfile
+│   └── package.json
+│
+├── frontend/
+│   ├── src/
+│   ├── public/
+│   ├── Dockerfile
+│   └── package.json
+│
+├── .github/
+│   └── workflows/
+│
+├── docker-compose.yml
+├── .gitignore
+└── README.md
+```
+
+The structure above is a high-level overview. Refer to the repository for the complete source tree.
+
+## 13. Disclaimer
+
+BorrowWise AI is an engineering demonstration built for a technical assignment.
+
+Its borrowing estimates use fictional lender policies and simplified assumptions. The results are not financial advice, loan approval decisions, or a substitute for an actual lender's assessment.
+
+---
