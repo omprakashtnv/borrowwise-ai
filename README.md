@@ -38,6 +38,7 @@ API routes use the `/api` prefix:
 | --- | --- | --- |
 | GET | `/api/health` | Health check |
 | GET | `/api/lenders` | Lender rules from database |
+| POST | `/api/lenders` | Add a lender with rules (requires `x-admin-key`) |
 | PUT | `/api/lenders/:id/rules` | Update lender assumptions (requires `x-admin-key`) |
 | POST | `/api/calculate` | Calculate all lenders from scenario inputs |
 | GET | `/api/scenarios` | List saved scenarios |
