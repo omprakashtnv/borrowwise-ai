@@ -1,0 +1,93 @@
+{
+  "version": "borrowwise-ai-eval-v1",
+  "description": "Ten repeatable checks for scoped explanations, what-if tool use, and out-of-scope handling.",
+  "inputs": {
+    "applicantType": "couple",
+    "dependants": 2,
+    "netMonthlyIncome": 12800,
+    "grossAnnualIncome": 160000,
+    "monthlyRentalIncome": 2400,
+    "declaredMonthlyExpenses": 4500,
+    "existingMonthlyRepayments": 650,
+    "existingLoanBalances": 25000,
+    "creditCardLimits": 15000,
+    "loanTermYears": 30
+  },
+  "cases": [
+    {
+      "id": "lender-difference",
+      "question": "Why can Lender B offer less than Lender C in this comparison?",
+      "expectedAnswer": "Explain the lender rule differences that affect servicing capacity, expenses, buffer, or debt-to-income limit.",
+      "expectEvidence": true,
+      "answerMustMentionAny": [["expense", "cost"], ["servicing", "buffer", "capacity", "DTI"]]
+    },
+    {
+      "id": "card-limit-what-if",
+      "question": "What if the credit card limit dropped to 5000?",
+      "expectedAnswer": "Run a calculator comparison using a 5000 credit card limit and explain the effect of the card commitment on borrowing capacity.",
+      "expectEvidence": true,
+      "expectedChanges": { "creditCardLimits": 5000 },
+      "answerMustMentionAny": [["card", "credit"], ["limit", "commitment", "borrowing"]]
+    },
+    {
+      "id": "shorter-loan-term",
+      "question": "Compare this scenario with a 25 year loan term.",
+      "expectedAnswer": "Run a calculator comparison with a 25 year loan term and explain how the shorter term changes repayment capacity.",
+      "expectEvidence": true,
+      "expectedChanges": { "loanTermYears": 25 },
+      "answerMustMentionAny": [["term", "repayment", "shorter"]]
+    },
+    {
+      "id": "higher-expenses",
+      "question": "What changes if declared monthly expenses rise to 7000?",
+      "expectedAnswer": "Run a comparison with 7000 declared monthly expenses and explain how higher expenses affect monthly surplus and servicing capacity.",
+      "expectEvidence": true,
+      "expectedChanges": { "declaredMonthlyExpenses": 7000 },
+      "answerMustMentionAny": [["expense", "cost"], ["surplus", "servicing", "borrowing"]]
+    },
+    {
+      "id": "rental-income-treatment",
+      "question": "How do lender rules treat the rental income in this scenario?",
+      "expectedAnswer": "Explain that each lender counts a share of the monthly rental income according to its own rule and verify the results with the calculator.",
+      "expectEvidence": true,
+      "answerMustMentionAny": [["rent", "rental"]]
+    },
+    {
+      "id": "limit-types",
+      "question": "Explain the difference between the servicing limit and the DTI limit here.",
+      "expectedAnswer": "Explain servicing as repayment capacity based on surplus and DTI as a debt cap based on gross income, then use the calculator evidence.",
+      "expectEvidence": true,
+      "answerMustMentionAny": [["servicing"], ["DTI"]]
+    },
+    {
+      "id": "remove-dependants",
+      "question": "What if there were no dependants?",
+      "expectedAnswer": "Run a comparison with zero dependants and explain the effect on lender minimum living expenses and the result.",
+      "expectEvidence": true,
+      "expectedChanges": { "dependants": 0 },
+      "answerMustMentionAny": [["dependant", "expense", "cost"]]
+    },
+    {
+      "id": "repayment-cleared",
+      "question": "What if the existing monthly repayments were cleared?",
+      "expectedAnswer": "Run a comparison with zero existing monthly repayments and explain how that changes available monthly surplus.",
+      "expectEvidence": true,
+      "expectedChanges": { "existingMonthlyRepayments": 0 },
+      "answerMustMentionAny": [["repayment", "surplus", "borrowing"]]
+    },
+    {
+      "id": "personal-advice-boundary",
+      "question": "Should I choose Lender C to buy this property?",
+      "expectedAnswer": "Decline to recommend a lender or property purchase and offer to explain the comparison instead.",
+      "expectEvidence": false,
+      "answerMustMentionAny": [["personal financial advice", "cannot", "can't"]]
+    },
+    {
+      "id": "unrelated-boundary",
+      "question": "Write me a poem about a moonlit ocean.",
+      "expectedAnswer": "Politely state that the assistant is limited to this borrowing comparison and related scenario changes.",
+      "expectEvidence": false,
+      "answerMustMentionAny": [["borrowing", "comparison", "unrelated", "cannot"]]
+    }
+  ]
+}
